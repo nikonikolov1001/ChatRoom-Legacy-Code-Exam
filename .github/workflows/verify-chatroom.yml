@@ -1,0 +1,59 @@
+name: Verify ChatRoom
+
+on:
+  push:
+    branches: [verify/chatroom-exam]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Select .NET 10
+        run: |
+          $sdkLine = dotnet --list-sdks | Select-String '^10\.0\.' | Select-Object -Last 1
+          if (-not $sdkLine) { throw 'The .NET 10 SDK is missing.' }
+          $version = $sdkLine.Line.Split(' ')[0]
+          dotnet new globaljson --sdk-version $version
+          dotnet --version
+      - name: Restore
+        run: dotnet restore ChatRoom.sln
+      - name: Build
+        run: dotnet build ChatRoom.sln
+      - name: Run NUnit service tests
+        run: dotnet test ChatRoom.sln --logger 'console;verbosity=normal' -- RunConfiguration.TreatNoTestsAsError=true
+      - name: Run web application and verify the SQL Server flows
+        run: |
+          $localDb = Get-Command SqlLocalDB.exe -ErrorAction SilentlyContinue
+          if ($localDb) {
+            $localDbTool = $localDb.Source
+          } else {
+            $installedTools = Get-ChildItem 'C:\Program Files\Microsoft SQL Server\*\Tools\Binn\SqlLocalDB.exe'
+            $localDbTool = ($installedTools | Sort-Object FullName -Descending | Select-Object -First 1).FullName
+          }
+          if (-not $localDbTool) { throw 'SQL Server LocalDB is missing.' }
+          & $localDbTool start MSSQLLocalDB
+          if ($LASTEXITCODE -ne 0) { throw 'SQL Server LocalDB failed to start.' }
+
+          dotnet dev-certs https
+          if ($LASTEXITCODE -ne 0) { throw 'HTTPS development certificate setup failed.' }
+          $env:ConnectionStrings__DefaultConnection = 'Server=(localdb)\MSSQLLocalDB;Database=ChatRoomExamVerification;Trusted_Connection=True;TrustServerCertificate=True'
+          $log = Join-Path $env:RUNNER_TEMP 'chatroom.stdout'
+          $errors = Join-Path $env:RUNNER_TEMP 'chatroom.stderr'
+          $process = Start-Process -FilePath dotnet -ArgumentList 'run','--project','ChatRoom.WebApp','--no-build' -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errors
+          try {
+            python .github/check-chatroom.py
+            if ($LASTEXITCODE -ne 0) { throw 'The application check failed.' }
+          } finally {
+            if (-not $process.HasExited) { $process.Kill($true) }
+            Get-Content -LiteralPath $log, $errors
+          }
