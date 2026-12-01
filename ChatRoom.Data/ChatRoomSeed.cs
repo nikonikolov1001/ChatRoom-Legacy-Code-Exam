@@ -1,121 +1,52 @@
-﻿using Microsoft.AspNetCore.Identity;
+using System.Threading;
+using System.Threading.Tasks;
+
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace ChatRoom.Data
 {
-    public class ChatRoomSeed
+    public static class ChatRoomSeed
     {
-        public static void SeedDatabase(ModelBuilder builder)
+        public static async Task SeedDatabaseAsync(ApplicationDbContext dbContext, CancellationToken cancellationToken)
         {
-            ChatUser guestUser;
-            ChatUser guestTwoUser;
-            ChatUser mariaUser;
-            ChatRoom londonChatRoom;
-            ChatRoom uniChatRoom;
-
-            SeedUsers();
-            SeedChatRooms();
-            builder.Entity<ChatUser>()
-                .HasData(guestUser, guestTwoUser, mariaUser);
-
-            builder
-                .Entity<ChatRoom>()
-                .HasData(londonChatRoom, uniChatRoom);
-
-            builder
-                .Entity<Message>()
-                .HasData(new Message
-                {
-                    Id = 1,
-                    Content = "Hello Guest Two",
-                    OwnerId = guestUser.Id,
-                    ChatRoomId = londonChatRoom.Id
-                },
-                new Message
-                {
-                    Id = 2,
-                    Content = "Hello Guest!",
-                    OwnerId = guestTwoUser.Id,
-                    ChatRoomId = londonChatRoom.Id
-                },
-                new Message
-                {
-                    Id = 3,
-                    Content = "We need to finish building this app!",
-                    OwnerId = guestUser.Id,
-                    ChatRoomId = uniChatRoom.Id
-                });
-
-            builder.Entity<ChatRoomUser>()
-                .HasData(new ChatRoomUser
-                {
-                    ChatRoomId = londonChatRoom.Id,
-                    ChatUserId = guestUser.Id,
-                },
-                new ChatRoomUser
-                {
-                    ChatRoomId = londonChatRoom.Id,
-                    ChatUserId = guestTwoUser.Id,
-                },
-                new ChatRoomUser
-                {
-                    ChatRoomId = uniChatRoom.Id,
-                    ChatUserId = guestUser.Id,
-                },
-                new ChatRoomUser
-                {
-                    ChatRoomId = uniChatRoom.Id,
-                    ChatUserId = guestTwoUser.Id,
-                });
-
-            void SeedUsers()
+            if (await dbContext.Users.AnyAsync(cancellationToken))
             {
-                PasswordHasher<ChatUser> hasher = new PasswordHasher<ChatUser>();
-
-                guestUser = new ChatUser
-                {
-                    UserName = "guest",
-                    NormalizedUserName = "GUEST",
-                    Email = "guest@mail.com",
-                    NormalizedEmail = "GUEST@MAIL.COM",
-                };
-                guestUser.PasswordHash = hasher.HashPassword(guestUser, "guest");
-
-                guestTwoUser = new ChatUser
-                {
-                    UserName = "guest2",
-                    NormalizedUserName = "GUEST2",
-                    Email = "guest2@mail.com",
-                    NormalizedEmail = "GUEST2@MAIL.COM",
-                };
-                guestTwoUser.PasswordHash = hasher.HashPassword(guestTwoUser, "guest2");
-
-                mariaUser = new ChatUser
-                {
-                    UserName = "maria",
-                    NormalizedUserName = "MARIA",
-                    Email = "maria@mail.com",
-                    NormalizedEmail = "MARIA@MAIL.COM",
-                };
-                mariaUser.PasswordHash = hasher.HashPassword(mariaUser, "maria");
+                return;
             }
 
-            void SeedChatRooms()
-            {
-                londonChatRoom = new ChatRoom
-                {
-                    Id = 1,
-                    Name = "Our Journey to London",
-                    OwnerId = guestUser.Id,
-                };
+            var hasher = new PasswordHasher<ChatUser>();
+            ChatUser guest = CreateDemoUser("guest", hasher);
+            ChatUser guestTwo = CreateDemoUser("guest2", hasher);
+            ChatUser maria = CreateDemoUser("maria", hasher);
 
-                uniChatRoom = new ChatRoom
-                {
-                    Id = 2,
-                    Name = "Informatics University Group",
-                    OwnerId = guestTwoUser.Id,
-                };
-            }
+            var london = new ChatRoom { Name = "Our Journey to London", Owner = guest, OwnerId = guest.Id };
+            london.Members.Add(new ChatRoomUser { ChatUser = guest });
+            london.Members.Add(new ChatRoomUser { ChatUser = guestTwo });
+            london.Messages.Add(new Message { Content = "Hello Guest Two", Owner = guest });
+            london.Messages.Add(new Message { Content = "Hello Guest!", Owner = guestTwo });
+
+            var university = new ChatRoom { Name = "Informatics University Group", Owner = guestTwo, OwnerId = guestTwo.Id };
+            university.Members.Add(new ChatRoomUser { ChatUser = guest });
+            university.Members.Add(new ChatRoomUser { ChatUser = guestTwo });
+            university.Messages.Add(new Message { Content = "We need to finish building this app!", Owner = guest });
+
+            dbContext.Users.AddRange(guest, guestTwo, maria);
+            dbContext.ChatRooms.AddRange(london, university);
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        private static ChatUser CreateDemoUser(string username, PasswordHasher<ChatUser> hasher)
+        {
+            var user = new ChatUser
+            {
+                UserName = username,
+                NormalizedUserName = username.ToUpperInvariant(),
+                Email = $"{username}@mail.com",
+                NormalizedEmail = $"{username.ToUpperInvariant()}@MAIL.COM"
+            };
+            user.PasswordHash = hasher.HashPassword(user, username);
+            return user;
         }
     }
 }

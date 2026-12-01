@@ -1,4 +1,4 @@
-﻿@using System.Security.Claims
+@using System.Security.Claims
 @using ChatRoom.WebApp.Claims
 @using Microsoft.AspNetCore.Mvc.TagHelpers
 @model ChatRoomViewModel
@@ -24,8 +24,7 @@
 				<div class="card .bg-light col-12">
 					<div class="card-body">
 						<blockquote class="blockquote mb-0">
-							<p>@message.Content
-							<p>
+							<p>@message.Content</p>
 							<footer class="blockquote-footer">@message.Owner</footer>
 						</blockquote>
 					</div>
@@ -48,7 +47,7 @@
 				{
 					<div class="card .bg-light col-12">
 						<div class="card-body">
-							<p>@username<p>
+							<p>@username</p>
 						</div>
 					</div>
 				}
@@ -61,8 +60,8 @@
 		@if (this.User.Id() == this.Model.OwnerId)
 		{
 			<div class="mt-3">
-				<a class="btn btn-primary" asp-action="AddUser" asp-route-chatRoomId="@this.Model.Id">Add</a>
-				<a class="btn btn-primary" asp-action="RemoveUser" asp-route-chatRoomId="@this.Model.Id">Remove</a>
+				<a class="btn btn-primary" asp-action="AddUser" asp-route-chatRoomId="@this.Model.Id">Add user</a>
+				<a class="btn btn-primary" asp-action="RemoveUser" asp-route-chatRoomId="@this.Model.Id">Remove user</a>
 			</div>
 		}
 	</div>
@@ -82,13 +81,12 @@
 		{
 			<span class="text-danger">@this.TempData["Error"]</span>
 		}
-		<input type="hidden" asp-for="Id" value="@this.Model.Id"/>
 	</div>
 </form>
 
 @section Scripts {
 	<script>
 		var messageBody = document.querySelector('#messageBox');
-		messageBody.scrollTop = messageBody.scrollHeight - messageBody.clientHeight;
+		if (messageBody) { messageBody.scrollTop = messageBody.scrollHeight; }
 	</script>
 }

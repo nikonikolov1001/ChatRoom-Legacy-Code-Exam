@@ -1,35 +1,33 @@
-﻿@model UserFormModel
+@model UserFormModel
 
-<h3 class="mb-3" style="text-align: center">@this.ViewData["Title"]: @this.Model.RoomName</h3>
-<div class="row" style="justify-content: center">
-	<div class="col-md-5">
-		<table class="table table-striped table-hover">
-			<thead>
-				<tr>
-					<th scope="col">User</th>
-				</tr>
-			</thead>
-			<tbody>
-				@if (!this.Model.Users.Any())
-				{
-					<tr>
-						<td>
-							<p>No users to @this.ViewData["Type"]</p>
-						</td>
-					</tr>
-				}
-				@foreach (ChatUser user in this.Model.Users)
-				{
-					<tr>
-						<td>
-							<form method="post">
-								<button class="btn btn-primary" asp-route-userId="@user.Id">@user.UserName</button>
-								<input type="hidden" asp-for="Id" value="@this.Model.Id"/>
-							</form>
-						</td>
-					</tr>
-				}
-			</tbody>
-		</table>
-	</div>
+<h3 class="text-center mb-3">@ViewData["Title"] – @Model.RoomName</h3>
+<div class="row justify-content-center">
+    <div class="col-md-5">
+        @if (Model.Users.Count == 0)
+        {
+            <p>No users to @ViewData["Verb"].</p>
+        }
+        else
+        {
+            <table class="table table-striped table-hover">
+                <thead>
+                    <tr><th scope="col">User</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (UserOption user in Model.Users)
+                    {
+                        <tr>
+                            <td>
+                                <form asp-action="@(ViewData["Action"])" asp-route-chatRoomId="@Model.Id" method="post">
+                                    <button class="btn btn-primary" type="submit" name="userId" value="@user.Id"
+                                            aria-label="@(ViewData["Verb"]) @user.UserName">@user.UserName</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+        <a asp-action="Details" asp-route-id="@Model.Id">Back to room</a>
+    </div>
 </div>

@@ -1,3 +1,5 @@
+using System.Threading.Tasks;
+
 using ChatRoom.Data;
 using ChatRoom.Tests.Common;
 
@@ -11,12 +13,17 @@ namespace ChatRoom.Tests
         protected ApplicationDbContext dbContext;
 
         [SetUp]
-        public void SetUpBase()
+        public async Task SetUpBase()
         {
-            // Instantiate the testing db with a db context
             this.testDb = new TestDb();
-            this.dbContext = testDb.CreateDbContext();
+            this.dbContext = this.testDb.CreateDbContext();
+            await this.testDb.SeedDatabaseAsync(this.dbContext);
+        }
+
+        [TearDown]
+        public async Task TearDownBase()
+        {
+            await this.dbContext.DisposeAsync();
         }
     }
 }
-

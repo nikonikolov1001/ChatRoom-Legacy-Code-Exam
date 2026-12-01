@@ -1,50 +1,42 @@
-﻿using System.Linq;
-using System.Security.Claims;
+using System.Linq;
+using System.Threading.Tasks;
 
-using ChatRoom.Data;
+using ChatRoom.Services.Contracts;
 using ChatRoom.WebApp.Claims;
 using ChatRoom.WebApp.Models.Message;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace ChatRoom.WebApp.Controllers
 {
     [Authorize]
     public class MessagesController : Controller
     {
-        private readonly ApplicationDbContext dbContext;
+        private readonly IMessageService messageService;
 
-        public MessagesController(ApplicationDbContext context)
+        public MessagesController(IMessageService messageService)
         {
-            this.dbContext = context;
+            this.messageService = messageService;
         }
 
         [HttpPost]
-        public IActionResult Create(int chatRoomId, MessageFormModel model)
+        public async Task<IActionResult> Create(int chatRoomId, MessageFormModel model)
         {
             if (!this.ModelState.IsValid)
             {
-                foreach (ModelError error in this.ModelState.Values.SelectMany(entry => entry.Errors))
-                {
-                    this.TempData["Error"] = error.ErrorMessage;
-                }
-
-                return this.RedirectToAction("Details", "ChatRoom", new { id = chatRoomId });
+                this.TempData["Error"] = this.ModelState.Values.SelectMany(entry => entry.Errors)
+                    .First().ErrorMessage;
+                return this.RedirectToAction(nameof(ChatRoomController.Details), "ChatRoom", new { id = chatRoomId });
             }
 
-            Message message = new Message
+            ServiceStatus status = await this.messageService.SaveMessageAsync(chatRoomId, this.User.Id(), model.NewMessage);
+            return status switch
             {
-                Content = model.NewMessage,
-                ChatRoomId = chatRoomId,
-                OwnerId = this.User.Id()
+                ServiceStatus.NotFound => this.NotFound(),
+                ServiceStatus.Forbidden => this.Unauthorized(),
+                _ => this.RedirectToAction(nameof(ChatRoomController.Details), "ChatRoom", new { id = chatRoomId })
             };
-
-            this.dbContext.Messages.Add(message);
-            this.dbContext.SaveChanges();
-
-            return this.RedirectToAction("Details", "ChatRoom", new { id = chatRoomId });
         }
     }
 }
