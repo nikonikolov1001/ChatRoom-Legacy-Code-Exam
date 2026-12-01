@@ -44,13 +44,18 @@ jobs:
           & $localDbTool start MSSQLLocalDB
           if ($LASTEXITCODE -ne 0) { throw 'SQL Server LocalDB failed to start.' }
 
-          dotnet dev-certs https
-          if ($LASTEXITCODE -ne 0) { throw 'HTTPS development certificate setup failed.' }
+          $env:ASPNETCORE_ENVIRONMENT = 'Development'
           $env:ConnectionStrings__DefaultConnection = 'Server=(localdb)\MSSQLLocalDB;Database=ChatRoomExamVerification;Trusted_Connection=True;TrustServerCertificate=True'
           $log = Join-Path $env:RUNNER_TEMP 'chatroom.stdout'
           $errors = Join-Path $env:RUNNER_TEMP 'chatroom.stderr'
-          $process = Start-Process -FilePath dotnet -ArgumentList 'run','--project','ChatRoom.WebApp','--no-build' -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errors
+          $process = Start-Process -FilePath dotnet -ArgumentList 'run','--project','ChatRoom.WebApp','--no-build','--no-launch-profile','--','--urls','http://127.0.0.1:13370' -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errors
           try {
+            $deadline = (Get-Date).AddSeconds(120)
+            while ((Get-Content -LiteralPath $log -Raw) -notmatch 'Now listening on: http://127\.0\.0\.1:13370') {
+              if ($process.HasExited) { throw 'The web application exited during startup.' }
+              if ((Get-Date) -ge $deadline) { throw 'The web application did not begin accepting connections.' }
+              Start-Sleep -Seconds 1
+            }
             python .github/check-chatroom.py
             if ($LASTEXITCODE -ne 0) { throw 'The application check failed.' }
           } finally {

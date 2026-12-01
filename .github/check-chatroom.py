@@ -1,15 +1,14 @@
 from html.parser import HTMLParser
 import re
 import secrets
-import ssl
 import time
 from http.cookiejar import CookieJar
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urljoin, urlsplit
-from urllib.request import build_opener, HTTPCookieProcessor, HTTPSHandler, ProxyHandler, Request
+from urllib.request import build_opener, HTTPCookieProcessor, ProxyHandler, Request
 
 
-BASE_URL = "https://localhost:13369"
+BASE_URL = "http://127.0.0.1:13370"
 
 
 class Page(HTMLParser):
@@ -54,16 +53,16 @@ class Page(HTMLParser):
 
 class Session:
     def __init__(self):
-        # The isolated loopback app uses a fresh development certificate.
-        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-        context.check_hostname = False
-        context.verify_mode = ssl.CERT_NONE
-        self.opener = build_opener(ProxyHandler({}), HTTPCookieProcessor(CookieJar()), HTTPSHandler(context))
+        self.opener = build_opener(ProxyHandler({}), HTTPCookieProcessor(CookieJar()))
 
     def visit(self, path, fields=None, expected=200):
         url = urljoin(BASE_URL, path)
         assert urlsplit(url).netloc == urlsplit(BASE_URL).netloc, url
-        request = Request(url, data=urlencode(fields).encode() if fields is not None else None)
+        request = Request(
+            url,
+            data=urlencode(fields).encode() if fields is not None else None,
+            method="POST" if fields is not None else "GET",
+        )
         try:
             response = self.opener.open(request, timeout=10)
         except HTTPError as error:
@@ -89,14 +88,16 @@ class Session:
 
 def check_chatroom():
     guest = Session()
-    for _ in range(50):
+    for attempt in range(10):
         try:
             assert "A Place for Your Messages" in guest.visit("/").html
             break
-        except URLError:
+        except URLError as error:
+            if attempt == 9:
+                raise
+            if attempt == 0:
+                print(f"Waiting for the local web application: {error.reason}", flush=True)
             time.sleep(1)
-    else:
-        raise AssertionError("The web application did not start.")
     print("Application started using a fresh SQL Server LocalDB database.", flush=True)
 
     member = Session()
